@@ -1,0 +1,155 @@
+# Run top to bottom against an empty database (VS Code REST Client extension).
+@base = http://localhost:8080
+
+### 1. Create profile (expect 201)
+POST {{base}}/api/profiles
+Content-Type: application/json
+
+{
+  "deskName": "Media Lab Lending Desk",
+  "email": "media-desk@example.test",
+  "equipmentSummary": "Camera and audio equipment",
+  "categories": ["media"]
+}
+
+### 2. Create listing under profile 1 (expect 201)
+POST {{base}}/api/listings
+Content-Type: application/json
+
+{
+  "assetName": "Camera CAM-014",
+  "description": "Mirrorless camera kit with battery and bag",
+  "categories": ["camera"],
+  "ownerId": 1
+}
+
+### 3. List profiles (expect 200)
+GET {{base}}/api/profiles
+
+### 4. List listings (expect 200)
+GET {{base}}/api/listings
+
+### 5. Get profile by ID (expect 200)
+GET {{base}}/api/profiles/1
+
+### 6. Get listing by ID (expect 200)
+GET {{base}}/api/listings/1
+
+### 7. Search profiles by mixed-case tag (expect 200, 1 result)
+GET {{base}}/api/profiles/search?tag=MeDiA
+
+### 8. Search listings by mixed-case tag (expect 200, 1 result)
+GET {{base}}/api/listings/search?tag=CAMERA
+
+### 9. Listings by existing owner (expect 200, Camera CAM-014)
+GET {{base}}/api/listings/by-owner/1
+
+### 10. Listings by unknown owner (expect 404)
+GET {{base}}/api/listings/by-owner/999999
+
+### 11. Search with no match (expect 200, [])
+GET {{base}}/api/profiles/search?tag=nothing
+
+### 12. Search with partial tag (expect 200, []: exact whole-tag match only)
+GET {{base}}/api/profiles/search?tag=med
+
+### 13. Blank search term (expect 400)
+GET {{base}}/api/profiles/search?tag=%20
+
+### 14. Missing profile (expect 404)
+GET {{base}}/api/profiles/999999
+
+### 15. Invalid input (expect 400)
+POST {{base}}/api/profiles
+Content-Type: application/json
+
+{
+  "deskName": "",
+  "email": "not-an-email",
+  "equipmentSummary": "x",
+  "categories": []
+}
+
+### 16. Duplicate email with different case (expect 409)
+POST {{base}}/api/profiles
+Content-Type: application/json
+
+{
+  "deskName": "Another Desk",
+  "email": "MEDIA-DESK@example.test",
+  "equipmentSummary": "Duplicate check",
+  "categories": ["other"]
+}
+
+### 17. Create listing with unknown owner (expect 404)
+POST {{base}}/api/listings
+Content-Type: application/json
+
+{
+  "assetName": "Ghost Item",
+  "description": "No owner",
+  "categories": ["ghost"],
+  "ownerId": 999999
+}
+
+### 18. PUT replace profile (expect 200)
+PUT {{base}}/api/profiles/1
+Content-Type: application/json
+
+{
+  "deskName": "Media Lab Lending Desk",
+  "email": "media-desk@example.test",
+  "equipmentSummary": "Camera, audio and lighting equipment",
+  "categories": ["media", "lighting"]
+}
+
+### 19. PATCH profile single field (expect 200, other fields kept)
+PATCH {{base}}/api/profiles/1
+Content-Type: application/json
+
+{
+  "equipmentSummary": "Camera and audio equipment"
+}
+
+### 20. PATCH profile with explicit null (expect 200, deskName unchanged)
+PATCH {{base}}/api/profiles/1
+Content-Type: application/json
+
+{
+  "deskName": null
+}
+
+### 21. PATCH profile with blank value (expect 400)
+PATCH {{base}}/api/profiles/1
+Content-Type: application/json
+
+{
+  "deskName": "   "
+}
+
+### 22. PUT replace listing (expect 200)
+PUT {{base}}/api/listings/1
+Content-Type: application/json
+
+{
+  "assetName": "Camera CAM-014",
+  "description": "Mirrorless camera kit with battery, bag and strap",
+  "categories": ["camera", "kit"],
+  "ownerId": 1
+}
+
+### 23. PATCH listing single field (expect 200, other fields kept)
+PATCH {{base}}/api/listings/1
+Content-Type: application/json
+
+{
+  "description": "Mirrorless camera kit with battery and bag"
+}
+
+### 24. PATCH listing with unknown owner (expect 404)
+PATCH {{base}}/api/listings/1
+Content-Type: application/json
+
+{
+  "ownerId": 999999
+}

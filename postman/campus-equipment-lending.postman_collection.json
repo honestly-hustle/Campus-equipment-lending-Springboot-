@@ -1,0 +1,232 @@
+{
+  "info": {
+    "name": "Campus Equipment Lending - Lab 02",
+    "description": "Verification collection for Spring Boot Lab 02: LendingDeskProfile and EquipmentItem APIs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "profileId", "value": "1" },
+    { "key": "listingId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1. Create Media Lab Lending Desk (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('profileId', String(json.id));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"deskName\": \"Media Lab Lending Desk\",\n  \"email\": \"media-desk@example.test\",\n  \"equipmentSummary\": \"Camera and audio equipment\",\n  \"categories\": [\"media\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "2. Create Camera CAM-014 (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('listingId', String(json.id));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/listings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assetName\": \"Camera CAM-014\",\n  \"description\": \"Mirrorless camera kit with battery and bag\",\n  \"categories\": [\"camera\"],\n  \"ownerId\": {{profileId}}\n}"
+        }
+      }
+    },
+    {
+      "name": "3. List profiles (200)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles" }
+    },
+    {
+      "name": "4. List listings (200)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings" }
+    },
+    {
+      "name": "5. Get profile by ID (200)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/{{profileId}}" }
+    },
+    {
+      "name": "6. Get listing by ID (200)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/{{listingId}}" }
+    },
+    {
+      "name": "7. Search profiles by mixed-case tag (200)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=MeDiA" }
+    },
+    {
+      "name": "8. Search listings by mixed-case tag (200)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/search?tag=CAMERA" }
+    },
+    {
+      "name": "9. Listings by existing owner (200)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/{{profileId}}" }
+    },
+    {
+      "name": "10. Listings by unknown owner (404)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/999999" }
+    },
+    {
+      "name": "11. Search profiles with no match (200, [])",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=nothing" }
+    },
+    {
+      "name": "12. Search profiles with partial tag (200, [])",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=med" }
+    },
+    {
+      "name": "13. Blank tag search (400)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=%20" }
+    },
+    {
+      "name": "14. Missing profile (404)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/999999" }
+    },
+    {
+      "name": "15. Invalid profile input (400)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"deskName\": \"\",\n  \"email\": \"not-an-email\",\n  \"equipmentSummary\": \"x\",\n  \"categories\": []\n}"
+        }
+      }
+    },
+    {
+      "name": "16. Duplicate email in different case (409)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"deskName\": \"Duplicate Desk\",\n  \"email\": \"MEDIA-DESK@example.test\",\n  \"equipmentSummary\": \"Duplicate check\",\n  \"categories\": [\"other\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "17. Create listing with unknown owner (404)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/listings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assetName\": \"Ghost Item\",\n  \"description\": \"Should fail\",\n  \"categories\": [\"ghost\"],\n  \"ownerId\": 999999\n}"
+        }
+      }
+    },
+    {
+      "name": "18. PUT replace profile (200)",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"deskName\": \"Media Lab Lending Desk\",\n  \"email\": \"media-desk@example.test\",\n  \"equipmentSummary\": \"Camera, audio and lighting equipment\",\n  \"categories\": [\"media\", \"lighting\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "19. PATCH profile single field (200)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"equipmentSummary\": \"Camera and audio equipment\"\n}"
+        }
+      }
+    },
+    {
+      "name": "20. PATCH profile with explicit null (200, unchanged)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"deskName\": null\n}"
+        }
+      }
+    },
+    {
+      "name": "21. PATCH profile with blank value (400)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"deskName\": \"   \"\n}"
+        }
+      }
+    },
+    {
+      "name": "22. PUT replace listing (200)",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/listings/{{listingId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assetName\": \"Camera CAM-014\",\n  \"description\": \"Mirrorless camera kit with battery, bag and strap\",\n  \"categories\": [\"camera\", \"kit\"],\n  \"ownerId\": {{profileId}}\n}"
+        }
+      }
+    },
+    {
+      "name": "23. PATCH listing single field (200)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/listings/{{listingId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"Mirrorless camera kit with battery and bag\"\n}"
+        }
+      }
+    },
+    {
+      "name": "24. PATCH listing with unknown owner (404)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/listings/{{listingId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ownerId\": 999999\n}"
+        }
+      }
+    }
+  ]
+}
