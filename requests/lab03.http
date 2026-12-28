@@ -1,0 +1,149 @@
+### Campus Equipment Lending - Lab 03 checks (VS Code REST Client / IntelliJ HTTP client)
+### Run top to bottom against a fresh database. IDs assume the first profile is 1 and the second is 2.
+@baseUrl = http://localhost:8080
+@json = application/json
+
+### ---------- Valid requests ----------
+
+### Create profile (201)
+POST {{baseUrl}}/api/profiles
+Content-Type: {{json}}
+
+{ "deskName": "Media Lab Lending Desk", "email": "media-desk@example.test",
+  "equipmentSummary": "Camera and audio equipment", "categories": ["media", "audio"] }
+
+### Create empty desk (201)
+POST {{baseUrl}}/api/profiles
+Content-Type: {{json}}
+
+{ "deskName": "Audio Desk", "email": "audio-desk@example.test",
+  "equipmentSummary": "Microphones and recorders", "categories": ["audio"] }
+
+### Create listing (201)
+POST {{baseUrl}}/api/listings
+Content-Type: {{json}}
+
+{ "assetName": "Camera CAM-014", "description": "Mirrorless camera kit with battery and bag",
+  "categories": ["camera"], "ownerId": 1 }
+
+### Create second camera with several tags (201)
+POST {{baseUrl}}/api/listings
+Content-Type: {{json}}
+
+{ "assetName": "Camera CAM-020", "description": "Cinema camera body with cage",
+  "categories": ["Camera", "video", "audio"], "ownerId": 1 }
+
+### Paged collections (200)
+GET {{baseUrl}}/api/profiles
+###
+GET {{baseUrl}}/api/listings?page=0&size=1
+###
+GET {{baseUrl}}/api/listings/search?tag=camera
+###
+GET {{baseUrl}}/api/profiles/search?tag=MeDiA
+###
+GET {{baseUrl}}/api/listings/by-owner/1?page=0&size=5
+### Empty desk -> 200 empty page (totalPages 0, first/last true)
+GET {{baseUrl}}/api/listings/by-owner/2
+### Out-of-range page -> 200, empty content, correct totals
+GET {{baseUrl}}/api/listings?page=50&size=10
+
+### PUT (200)
+PUT {{baseUrl}}/api/listings/1
+Content-Type: {{json}}
+
+{ "assetName": "Camera CAM-014", "description": "Mirrorless camera kit with battery, bag and strap",
+  "categories": ["camera", "photo"], "ownerId": 1 }
+
+### PATCH only description (200)
+PATCH {{baseUrl}}/api/listings/1
+Content-Type: {{json}}
+
+{ "description": "Mirrorless camera kit with two batteries" }
+
+### PATCH {} is a no-op (200)
+PATCH {{baseUrl}}/api/profiles/1
+Content-Type: {{json}}
+
+{}
+
+### PATCH [] clears tags (200)
+PATCH {{baseUrl}}/api/profiles/2
+Content-Type: {{json}}
+
+{ "categories": [] }
+
+### ---------- Invalid requests (400) ----------
+
+### Invalid body fields
+POST {{baseUrl}}/api/profiles
+Content-Type: {{json}}
+
+{ "deskName": " A ", "email": "invalid-email", "equipmentSummary": "abc", "categories": ["ok", "  "] }
+
+### Missing ownerId
+POST {{baseUrl}}/api/listings
+Content-Type: {{json}}
+
+{ "assetName": "Mic", "description": "USB microphone", "categories": ["audio"] }
+
+### Partial PUT
+PUT {{baseUrl}}/api/profiles/1
+Content-Type: {{json}}
+
+{ "deskName": "Incomplete" }
+
+### PATCH explicit null
+PATCH {{baseUrl}}/api/profiles/1
+Content-Type: {{json}}
+
+{ "deskName": null }
+
+### Invalid IDs and paging
+GET {{baseUrl}}/api/profiles/0
+###
+GET {{baseUrl}}/api/listings/abc
+###
+GET {{baseUrl}}/api/profiles?page=-1
+###
+GET {{baseUrl}}/api/listings?size=101
+###
+GET {{baseUrl}}/api/listings/search
+###
+GET {{baseUrl}}/api/profiles/search?tag=%20%20
+
+### Malformed JSON
+POST {{baseUrl}}/api/profiles
+Content-Type: {{json}}
+
+{ "deskName": "Broken",
+
+### Wrong JSON type
+POST {{baseUrl}}/api/listings
+Content-Type: {{json}}
+
+{ "assetName": "Mic", "description": "USB microphone", "categories": [], "ownerId": "abc" }
+
+### ---------- 404 / 409 / framework errors ----------
+GET {{baseUrl}}/api/profiles/999999
+###
+GET {{baseUrl}}/api/listings/by-owner/999999
+
+### Duplicate email, different case (409)
+POST {{baseUrl}}/api/profiles
+Content-Type: {{json}}
+
+{ "deskName": "Copy Desk", "email": "MEDIA-DESK@example.test",
+  "equipmentSummary": "Duplicate email attempt", "categories": [] }
+
+### 405
+DELETE {{baseUrl}}/api/profiles/1
+
+### 415
+POST {{baseUrl}}/api/profiles
+Content-Type: text/plain
+
+hello
+
+### Safe 500 (start the app with APP_SIMULATE_ERRORS=true)
+GET {{baseUrl}}/api/diagnostics/unexpected-error

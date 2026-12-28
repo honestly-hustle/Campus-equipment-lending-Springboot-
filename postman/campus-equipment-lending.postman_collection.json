@@ -1,232 +1,1179 @@
 {
   "info": {
-    "name": "Campus Equipment Lending - Lab 02",
-    "description": "Verification collection for Spring Boot Lab 02: LendingDeskProfile and EquipmentItem APIs.",
+    "name": "Campus Equipment Lending - Lab 03",
+    "description": "Lab 03 checks: validation, pagination, custom exceptions and GlobalExceptionHandler. Run the folders in order with the Collection Runner. Start the app with APP_SIMULATE_ERRORS=true to exercise the 500 check.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080" },
-    { "key": "profileId", "value": "1" },
-    { "key": "listingId", "value": "1" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "profileId",
+      "value": "1"
+    },
+    {
+      "key": "emptyProfileId",
+      "value": "2"
+    },
+    {
+      "key": "listingId",
+      "value": "1"
+    },
+    {
+      "key": "profileEmail",
+      "value": "media-desk@example.test"
+    }
   ],
   "item": [
     {
-      "name": "1. Create Media Lab Lending Desk (201)",
-      "event": [
+      "name": "1. Valid requests and pagination",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-              "const json = pm.response.json();",
-              "pm.collectionVariables.set('profileId', String(json.id));"
+          "name": "Create Media Lab desk (201)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/profiles",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
-            "type": "text/javascript"
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/profiles",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"deskName\": \"Media Lab Lending Desk\",\n  \"email\": \"media-desk@example.test\",\n  \"equipmentSummary\": \"Camera and audio equipment\",\n  \"categories\": [\"media\"]\n}"
-        }
-      }
-    },
-    {
-      "name": "2. Create Camera CAM-014 (201)",
-      "event": [
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deskName\": \"Media Lab Lending Desk\",\n  \"email\": \"media-desk-{{$timestamp}}@example.test\",\n  \"equipmentSummary\": \"Camera and audio equipment\",\n  \"categories\": [\n    \"media\",\n    \"audio\"\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('profileId', String(json.id));",
+                  "pm.collectionVariables.set('profileEmail', json.email);"
+                ]
+              }
+            }
+          ]
+        },
         {
-          "listen": "test",
-          "script": {
-            "exec": [
-              "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-              "const json = pm.response.json();",
-              "pm.collectionVariables.set('listingId', String(json.id));"
+          "name": "Create empty Audio desk (201)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/profiles",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
-            "type": "text/javascript"
-          }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deskName\": \"Audio Desk\",\n  \"email\": \"audio-desk-{{$timestamp}}@example.test\",\n  \"equipmentSummary\": \"Camera and audio equipment\",\n  \"categories\": [\n    \"audio\"\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('emptyProfileId', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Camera CAM-014 (201)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/listings",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assetName\": \"Camera CAM-014\",\n  \"description\": \"Mirrorless camera kit with battery and bag\",\n  \"categories\": [\"camera\"],\n  \"ownerId\": {{profileId}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('listingId', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Camera CAM-020 with several tags (201)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/listings",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assetName\": \"Camera CAM-020\",\n  \"description\": \"Cinema camera body with cage\",\n  \"categories\": [\"Camera\", \"video\", \"audio\"],\n  \"ownerId\": {{profileId}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List profiles - default paging (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Page DTO shape', () => { const p = pm.response.json(); ['content','page','size','totalElements','totalPages','first','last'].forEach(k => pm.expect(p).to.have.property(k)); pm.expect(p.content).to.be.an('array'); });",
+                  "pm.test('Defaults page=0 size=10', () => { const p = pm.response.json(); pm.expect(p.page).to.eql(0); pm.expect(p.size).to.eql(10); pm.expect(p.first).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List listings page=0 size=1 (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings?page=0&size=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Page DTO shape', () => { const p = pm.response.json(); ['content','page','size','totalElements','totalPages','first','last'].forEach(k => pm.expect(p).to.have.property(k)); pm.expect(p.content).to.be.an('array'); });",
+                  "pm.test('One per page, totals across pages', () => { const p = pm.response.json(); pm.expect(p.content.length).to.eql(1); pm.expect(p.totalElements).to.be.at.least(2); pm.expect(p.totalPages).to.eql(p.totalElements); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get profile by ID (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/{{profileId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get listing by ID (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/{{listingId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replace profile (200)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deskName\": \"Media Lab Lending Desk\",\n  \"email\": \"{{profileEmail}}\",\n  \"equipmentSummary\": \"Cameras, audio recorders and lighting\",\n  \"categories\": [\"media\", \"audio\", \"camera\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replace listing (200)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/listings/{{listingId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assetName\": \"Camera CAM-014\",\n  \"description\": \"Mirrorless camera kit with battery, bag and strap\",\n  \"categories\": [\"camera\", \"photo\"],\n  \"ownerId\": {{profileId}}\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch listing description only (200)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/listings/{{listingId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Mirrorless camera kit with two batteries\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Other fields preserved', () => { const j = pm.response.json(); pm.expect(j.assetName).to.eql('Camera CAM-014'); pm.expect(j.categories).to.include('camera'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch empty body is a no-op (200)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch [] clears tags on empty desk (200)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/profiles/{{emptyProfileId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categories\": []\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Tags cleared', () => pm.expect(pm.response.json().categories).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search listings tag=camera (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/search?tag=camera"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Page DTO shape', () => { const p = pm.response.json(); ['content','page','size','totalElements','totalPages','first','last'].forEach(k => pm.expect(p).to.have.property(k)); pm.expect(p.content).to.be.an('array'); });",
+                  "pm.test('Every result has camera tag', () => pm.response.json().content.forEach(i => pm.expect(i.categories).to.include('camera')));",
+                  "pm.test('Distinct IDs', () => { const ids = pm.response.json().content.map(i => i.id); pm.expect(new Set(ids).size).to.eql(ids.length); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search profiles mixed-case tag=MeDiA (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/search?tag=MeDiA"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Page DTO shape', () => { const p = pm.response.json(); ['content','page','size','totalElements','totalPages','first','last'].forEach(k => pm.expect(p).to.have.property(k)); pm.expect(p.content).to.be.an('array'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search no match returns empty page (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/search?tag=no-such-tag-{{$timestamp}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Empty page flags', () => { const p = pm.response.json(); pm.expect(p.content).to.eql([]); pm.expect(p.totalElements).to.eql(0); pm.expect(p.totalPages).to.eql(0); pm.expect(p.first).to.eql(true); pm.expect(p.last).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Out-of-range page returns empty content with totals (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/search?tag=camera&page=9999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Empty content, totals kept', () => { const p = pm.response.json(); pm.expect(p.content).to.eql([]); pm.expect(p.page).to.eql(9999); pm.expect(p.totalElements).to.be.at.least(2); pm.expect(p.last).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listings by owner (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/by-owner/{{profileId}}?page=0&size=5"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Page DTO shape', () => { const p = pm.response.json(); ['content','page','size','totalElements','totalPages','first','last'].forEach(k => pm.expect(p).to.have.property(k)); pm.expect(p.content).to.be.an('array'); });",
+                  "pm.test('All owned by desk', () => pm.response.json().content.forEach(i => pm.expect(String(i.ownerId)).to.eql(pm.collectionVariables.get('profileId'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listings by empty owner returns empty page (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/by-owner/{{emptyProfileId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Empty page', () => { const p = pm.response.json(); pm.expect(p.content).to.eql([]); pm.expect(p.totalPages).to.eql(0); });"
+                ]
+              }
+            }
+          ]
         }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/listings",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"assetName\": \"Camera CAM-014\",\n  \"description\": \"Mirrorless camera kit with battery and bag\",\n  \"categories\": [\"camera\"],\n  \"ownerId\": {{profileId}}\n}"
+      ]
+    },
+    {
+      "name": "2. Invalid, missing and malformed requests",
+      "item": [
+        {
+          "name": "Create profile with invalid fields (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/profiles",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deskName\": \" A \",\n  \"email\": \"invalid-email\",\n  \"equipmentSummary\": \"abc\",\n  \"categories\": [\"ok\", \"   \"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.deskName present', () => pm.expect(pm.response.json().errors).to.have.property('deskName'));",
+                  "pm.test('errors.email present', () => pm.expect(pm.response.json().errors).to.have.property('email'));",
+                  "pm.test('errors.equipmentSummary present', () => pm.expect(pm.response.json().errors).to.have.property('equipmentSummary'));",
+                  "pm.test('errors.categories[1] present', () => pm.expect(pm.response.json().errors).to.have.property('categories[1]'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create profile with 11 tags (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/profiles",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deskName\": \"Desk\",\n  \"email\": \"tags@example.test\",\n  \"equipmentSummary\": \"Valid summary\",\n  \"categories\": [\n    \"t0\",\n    \"t1\",\n    \"t2\",\n    \"t3\",\n    \"t4\",\n    \"t5\",\n    \"t6\",\n    \"t7\",\n    \"t8\",\n    \"t9\",\n    \"t10\"\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.categories present', () => pm.expect(pm.response.json().errors).to.have.property('categories'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create listing without ownerId (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/listings",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assetName\": \"Mic\",\n  \"description\": \"USB microphone\",\n  \"categories\": [\"audio\"]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.ownerId present', () => pm.expect(pm.response.json().errors).to.have.property('ownerId'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create listing with ownerId 0 (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/listings",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assetName\": \"Mic\",\n  \"description\": \"USB microphone\",\n  \"categories\": [],\n  \"ownerId\": 0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.ownerId present', () => pm.expect(pm.response.json().errors).to.have.property('ownerId'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replace profile with partial body (400)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deskName\": \"Incomplete\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.email present', () => pm.expect(pm.response.json().errors).to.have.property('email'));",
+                  "pm.test('errors.equipmentSummary present', () => pm.expect(pm.response.json().errors).to.have.property('equipmentSummary'));",
+                  "pm.test('errors.categories present', () => pm.expect(pm.response.json().errors).to.have.property('categories'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch profile with explicit null (400)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/profiles/{{profileId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deskName\": null\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.deskName present', () => pm.expect(pm.response.json().errors).to.have.property('deskName'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch listing with blank name (400)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/listings/{{listingId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assetName\": \"   \"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.assetName present', () => pm.expect(pm.response.json().errors).to.have.property('assetName'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get profile with ID 0 (400)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/0"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.id present', () => pm.expect(pm.response.json().errors).to.have.property('id'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get listing with non-numeric ID (400)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/abc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.id present', () => pm.expect(pm.response.json().errors).to.have.property('id'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "By-owner with ID -1 (400)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/by-owner/-1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.ownerId present', () => pm.expect(pm.response.json().errors).to.have.property('ownerId'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Page -1 (400)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles?page=-1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.page present', () => pm.expect(pm.response.json().errors).to.have.property('page'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Size 0 (400)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings?size=0"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.size present', () => pm.expect(pm.response.json().errors).to.have.property('size'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Size 101 (400)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/by-owner/{{profileId}}?size=101"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.size present', () => pm.expect(pm.response.json().errors).to.have.property('size'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Page not a number (400)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/search?tag=media&page=abc"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.page present', () => pm.expect(pm.response.json().errors).to.have.property('page'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search without tag (400)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/search"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.tag present', () => pm.expect(pm.response.json().errors).to.have.property('tag'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search with blank tag (400)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/search?tag=%20%20"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.tag present', () => pm.expect(pm.response.json().errors).to.have.property('tag'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search with 41-char tag (400)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/search?tag=ttttttttttttttttttttttttttttttttttttttttt"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.tag present', () => pm.expect(pm.response.json().errors).to.have.property('tag'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Malformed JSON (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/profiles",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"deskName\": \"Broken\","
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong JSON type for ownerId (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/listings",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assetName\": \"Mic\",\n  \"description\": \"USB microphone\",\n  \"categories\": [],\n  \"ownerId\": \"abc\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(400); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors.ownerId present', () => pm.expect(pm.response.json().errors).to.have.property('ownerId'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing profile (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(404); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing listing (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(404); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown owner on by-owner (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/by-owner/999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(404); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create listing for unknown owner (404)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/listings",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assetName\": \"Mic\",\n  \"description\": \"USB microphone\",\n  \"categories\": [],\n  \"ownerId\": 999999\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(404); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Duplicate email (409)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/profiles",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deskName\": \"Copy Desk\",\n  \"email\": \"{{profileEmail}}\",\n  \"equipmentSummary\": \"Duplicate email attempt\",\n  \"categories\": []\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(409); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('errors is empty object', () => pm.expect(pm.response.json().errors).to.eql({}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unsupported method DELETE (405)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/profiles/{{profileId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 405', () => pm.response.to.have.status(405));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(405); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('Allow header present', () => pm.response.to.have.header('Allow'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unsupported media type text/plain (415)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/profiles",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "hello"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 415', () => pm.response.to.have.status(415));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(415); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Simulated unexpected error - needs APP_SIMULATE_ERRORS=true (500)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/diagnostics/unexpected-error"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 500', () => pm.response.to.have.status(500));",
+                  "const err = pm.response.json();",
+                  "pm.test('ErrorResponse shape', () => { pm.expect(err.status).to.eql(500); pm.expect(err.message).to.be.a('string'); pm.expect(err.path).to.be.a('string'); pm.expect(err.errors).to.be.an('object'); });",
+                  "pm.test('Safe generic message', () => { const e = pm.response.json(); pm.expect(e.message).to.eql('Internal server error'); pm.expect(e.errors).to.eql({}); pm.expect(pm.response.text()).to.not.include('secret'); });"
+                ]
+              }
+            }
+          ]
         }
-      }
-    },
-    {
-      "name": "3. List profiles (200)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles" }
-    },
-    {
-      "name": "4. List listings (200)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings" }
-    },
-    {
-      "name": "5. Get profile by ID (200)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/{{profileId}}" }
-    },
-    {
-      "name": "6. Get listing by ID (200)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/{{listingId}}" }
-    },
-    {
-      "name": "7. Search profiles by mixed-case tag (200)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=MeDiA" }
-    },
-    {
-      "name": "8. Search listings by mixed-case tag (200)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/search?tag=CAMERA" }
-    },
-    {
-      "name": "9. Listings by existing owner (200)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/{{profileId}}" }
-    },
-    {
-      "name": "10. Listings by unknown owner (404)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/listings/by-owner/999999" }
-    },
-    {
-      "name": "11. Search profiles with no match (200, [])",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=nothing" }
-    },
-    {
-      "name": "12. Search profiles with partial tag (200, [])",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=med" }
-    },
-    {
-      "name": "13. Blank tag search (400)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/search?tag=%20" }
-    },
-    {
-      "name": "14. Missing profile (404)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/profiles/999999" }
-    },
-    {
-      "name": "15. Invalid profile input (400)",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/profiles",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"deskName\": \"\",\n  \"email\": \"not-an-email\",\n  \"equipmentSummary\": \"x\",\n  \"categories\": []\n}"
-        }
-      }
-    },
-    {
-      "name": "16. Duplicate email in different case (409)",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/profiles",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"deskName\": \"Duplicate Desk\",\n  \"email\": \"MEDIA-DESK@example.test\",\n  \"equipmentSummary\": \"Duplicate check\",\n  \"categories\": [\"other\"]\n}"
-        }
-      }
-    },
-    {
-      "name": "17. Create listing with unknown owner (404)",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/listings",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"assetName\": \"Ghost Item\",\n  \"description\": \"Should fail\",\n  \"categories\": [\"ghost\"],\n  \"ownerId\": 999999\n}"
-        }
-      }
-    },
-    {
-      "name": "18. PUT replace profile (200)",
-      "request": {
-        "method": "PUT",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"deskName\": \"Media Lab Lending Desk\",\n  \"email\": \"media-desk@example.test\",\n  \"equipmentSummary\": \"Camera, audio and lighting equipment\",\n  \"categories\": [\"media\", \"lighting\"]\n}"
-        }
-      }
-    },
-    {
-      "name": "19. PATCH profile single field (200)",
-      "request": {
-        "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"equipmentSummary\": \"Camera and audio equipment\"\n}"
-        }
-      }
-    },
-    {
-      "name": "20. PATCH profile with explicit null (200, unchanged)",
-      "request": {
-        "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"deskName\": null\n}"
-        }
-      }
-    },
-    {
-      "name": "21. PATCH profile with blank value (400)",
-      "request": {
-        "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/profiles/{{profileId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"deskName\": \"   \"\n}"
-        }
-      }
-    },
-    {
-      "name": "22. PUT replace listing (200)",
-      "request": {
-        "method": "PUT",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/listings/{{listingId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"assetName\": \"Camera CAM-014\",\n  \"description\": \"Mirrorless camera kit with battery, bag and strap\",\n  \"categories\": [\"camera\", \"kit\"],\n  \"ownerId\": {{profileId}}\n}"
-        }
-      }
-    },
-    {
-      "name": "23. PATCH listing single field (200)",
-      "request": {
-        "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/listings/{{listingId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"description\": \"Mirrorless camera kit with battery and bag\"\n}"
-        }
-      }
-    },
-    {
-      "name": "24. PATCH listing with unknown owner (404)",
-      "request": {
-        "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/listings/{{listingId}}",
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"ownerId\": 999999\n}"
-        }
-      }
+      ]
     }
   ]
 }

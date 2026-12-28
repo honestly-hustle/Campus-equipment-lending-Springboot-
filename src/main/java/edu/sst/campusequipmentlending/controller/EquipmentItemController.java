@@ -1,12 +1,17 @@
 package edu.sst.campusequipmentlending.controller;
 
 import edu.sst.campusequipmentlending.dto.EquipmentItemCreateRequest;
+import edu.sst.campusequipmentlending.dto.EquipmentItemPageResponse;
 import edu.sst.campusequipmentlending.dto.EquipmentItemPatchRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemReplaceRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemResponse;
 import edu.sst.campusequipmentlending.service.EquipmentItemService;
+import edu.sst.campusequipmentlending.validation.TrimmedLength;
 import jakarta.validation.Valid;
-import java.util.List;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -19,6 +24,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Request bodies use {@code @Valid}; path variables and query parameters carry Jakarta constraints
+ * that Spring MVC's built-in method validation enforces before the service is called.
+ */
 @RestController
 @RequestMapping("/api/listings")
 public class EquipmentItemController {
@@ -36,34 +45,55 @@ public class EquipmentItemController {
     }
 
     @GetMapping
-    public List<EquipmentItemResponse> findAll() {
-        return itemService.findAll();
+    public EquipmentItemPageResponse findAll(
+            @RequestParam(name = "page", defaultValue = "0")
+            @Min(value = 0, message = "must be greater than or equal to 0") int page,
+            @RequestParam(name = "size", defaultValue = "10")
+            @Min(value = 1, message = "must be between 1 and 100")
+            @Max(value = 100, message = "must be between 1 and 100") int size) {
+        return itemService.findAll(page, size);
     }
 
     @GetMapping("/{id}")
-    public EquipmentItemResponse findById(@PathVariable Long id) {
+    public EquipmentItemResponse findById(
+            @PathVariable("id") @Positive(message = "must be a positive integer") Long id) {
         return itemService.findById(id);
     }
 
     @PutMapping("/{id}")
-    public EquipmentItemResponse replace(@PathVariable Long id,
-                                         @Valid @RequestBody EquipmentItemReplaceRequest request) {
+    public EquipmentItemResponse replace(
+            @PathVariable("id") @Positive(message = "must be a positive integer") Long id,
+            @Valid @RequestBody EquipmentItemReplaceRequest request) {
         return itemService.replace(id, request);
     }
 
     @PatchMapping("/{id}")
-    public EquipmentItemResponse patch(@PathVariable Long id,
-                                       @Valid @RequestBody EquipmentItemPatchRequest request) {
+    public EquipmentItemResponse patch(
+            @PathVariable("id") @Positive(message = "must be a positive integer") Long id,
+            @Valid @RequestBody EquipmentItemPatchRequest request) {
         return itemService.patch(id, request);
     }
 
     @GetMapping("/search")
-    public List<EquipmentItemResponse> searchByTag(@RequestParam(name = "tag") String tag) {
-        return itemService.searchByTag(tag);
+    public EquipmentItemPageResponse searchByTag(
+            @RequestParam(name = "tag") @NotNull(message = "is required")
+            @TrimmedLength(min = 1, max = 40) String tag,
+            @RequestParam(name = "page", defaultValue = "0")
+            @Min(value = 0, message = "must be greater than or equal to 0") int page,
+            @RequestParam(name = "size", defaultValue = "10")
+            @Min(value = 1, message = "must be between 1 and 100")
+            @Max(value = 100, message = "must be between 1 and 100") int size) {
+        return itemService.searchByTag(tag, page, size);
     }
 
     @GetMapping("/by-owner/{ownerId}")
-    public List<EquipmentItemResponse> findByOwnerId(@PathVariable Long ownerId) {
-        return itemService.findByOwnerId(ownerId);
+    public EquipmentItemPageResponse findByOwnerId(
+            @PathVariable("ownerId") @Positive(message = "must be a positive integer") Long ownerId,
+            @RequestParam(name = "page", defaultValue = "0")
+            @Min(value = 0, message = "must be greater than or equal to 0") int page,
+            @RequestParam(name = "size", defaultValue = "10")
+            @Min(value = 1, message = "must be between 1 and 100")
+            @Max(value = 100, message = "must be between 1 and 100") int size) {
+        return itemService.findByOwnerId(ownerId, page, size);
     }
 }

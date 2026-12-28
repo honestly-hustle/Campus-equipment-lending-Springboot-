@@ -3,6 +3,7 @@ package edu.sst.campusequipmentlending;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import edu.sst.campusequipmentlending.dto.EquipmentItemCreateRequest;
+import edu.sst.campusequipmentlending.dto.EquipmentItemPageResponse;
 import edu.sst.campusequipmentlending.dto.EquipmentItemResponse;
 import edu.sst.campusequipmentlending.dto.LendingDeskProfileCreateRequest;
 import edu.sst.campusequipmentlending.dto.LendingDeskProfileResponse;
@@ -10,7 +11,6 @@ import edu.sst.campusequipmentlending.service.EquipmentItemService;
 import edu.sst.campusequipmentlending.service.LendingDeskProfileService;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -49,14 +49,14 @@ class PersistenceRestartTests {
                     "Media Lab Lending Desk",
                     "media-desk@example.test",
                     "Camera and audio equipment",
-                    Set.of("media")
+                    List.of("media")
             ));
             profileId = createdProfile.id();
 
             EquipmentItemResponse createdItem = items.create(new EquipmentItemCreateRequest(
                     "Camera CAM-014",
                     "Mirrorless camera kit with battery and bag",
-                    Set.of("camera"),
+                    List.of("camera"),
                     profileId
             ));
             itemId = createdItem.id();
@@ -72,7 +72,9 @@ class PersistenceRestartTests {
             assertEquals("media-desk@example.test", reloadedProfile.email());
             assertEquals(List.of("media"), reloadedProfile.categories());
 
-            List<EquipmentItemResponse> ownerItems = items.findByOwnerId(profileId);
+            EquipmentItemPageResponse ownerPage = items.findByOwnerId(profileId, 0, 10);
+            assertEquals(1, ownerPage.totalElements());
+            List<EquipmentItemResponse> ownerItems = ownerPage.content();
             assertEquals(1, ownerItems.size());
             assertEquals(itemId, ownerItems.getFirst().id());
             assertEquals("Camera CAM-014", ownerItems.getFirst().assetName());

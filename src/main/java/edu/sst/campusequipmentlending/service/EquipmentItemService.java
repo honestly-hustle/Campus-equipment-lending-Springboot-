@@ -1,20 +1,26 @@
 package edu.sst.campusequipmentlending.service;
 
 import edu.sst.campusequipmentlending.dto.EquipmentItemCreateRequest;
+import edu.sst.campusequipmentlending.dto.EquipmentItemPageResponse;
 import edu.sst.campusequipmentlending.dto.EquipmentItemPatchRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemReplaceRequest;
 import edu.sst.campusequipmentlending.dto.EquipmentItemResponse;
 import edu.sst.campusequipmentlending.entity.EquipmentItem;
 import edu.sst.campusequipmentlending.entity.LendingDeskProfile;
+import edu.sst.campusequipmentlending.exception.EquipmentItemNotFoundException;
+import edu.sst.campusequipmentlending.exception.InvalidRequestException;
+import edu.sst.campusequipmentlending.exception.LendingDeskProfileNotFoundException;
 import edu.sst.campusequipmentlending.repository.EquipmentItemRepository;
 import edu.sst.campusequipmentlending.repository.LendingDeskProfileRepository;
-import java.util.Comparator;
-import java.util.List;
-import org.springframework.http.HttpStatus;
+import java.util.Set;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * Every public method runs in a transaction, so any exception rolls back all changes and failed
+ * requests leave stored data unchanged.
+ */
 @Service
 @Transactional
 public class EquipmentItemService {
@@ -29,23 +35,23 @@ public class EquipmentItemService {
     }
 
     public EquipmentItemResponse create(EquipmentItemCreateRequest request) {
+        requireBody(request);
+        String assetName = InputRules.requireName(request.assetName(), "assetName");
+        String description = InputRules.requireSummary(request.description(), "description");
+        Set<String> categories = InputRules.normalizeCategories(request.categories());
         LendingDeskProfile owner = loadOwnerOrThrow(request.ownerId());
 
         EquipmentItem item = new EquipmentItem();
-        item.setAssetName(InputRules.requireCleanText(request.assetName(), "assetName"));
-        item.setDescription(InputRules.requireCleanText(request.description(), "description"));
-        item.setCategories(InputRules.normalizeCategories(request.categories()));
+        item.setAssetName(assetName);
+        item.setDescription(description);
+        item.setCategories(categories);
         item.setOwner(owner);
-
         return toResponse(itemRepository.save(item));
     }
 
     @Transactional(readOnly = true)
-    public List<EquipmentItemResponse> findAll() {
-        return itemRepository.findAll().stream()
-                .map(this::toResponse)
-                .sorted(Comparator.comparing(EquipmentItemResponse::id))
-                .toList();
+    public EquipmentItemPageResponse findAll(int page, int size) {
+        return toPageResponse(Paging.fetch(page, size, itemRepository::findAll));
     }
 
     @Transactional(readOnly = true)
@@ -54,67 +60,104 @@ public class EquipmentItemService {
     }
 
     public EquipmentItemResponse replace(Long id, EquipmentItemReplaceRequest request) {
+        InputRules.requirePositiveId(id, "id");
+        requireBody(request);
+        String assetName = InputRules.requireName(request.assetName(), "assetName");
+        String description = InputRules.requireSummary(request.description(), "description");
+        Set<String> categories = InputRules.normalizeCategories(request.categories());
+
         EquipmentItem item = loadItemOrThrow(id);
         LendingDeskProfile owner = loadOwnerOrThrow(request.ownerId());
 
-        item.setAssetName(InputRules.requireCleanText(request.assetName(), "assetName"));
-        item.setDescription(InputRules.requireCleanText(request.description(), "description"));
-        item.setCategories(InputRules.normalizeCategories(request.categories()));
+        item.setAssetName(assetName);
+        item.setDescription(description);
+        item.setCategories(categories);
         item.setOwner(owner);
-
         return toResponse(itemRepository.save(item));
     }
 
     public EquipmentItemResponse patch(Long id, EquipmentItemPatchRequest request) {
+        InputRules.requirePositiveId(id, "id");
+        requireBody(request);
+        if (!request.explicitNullFields().isEmpty()) {
+            String field = request.explicitNullFields().iterator().next();
+            throw new InvalidRequestException(field, "must not be null");
+        }
+        // Validate every supplied value before touching the entity.
+        String assetName = request.assetName() == null ? null
+                : InputRules.requireName(request.assetName(), "assetName");
+        String description = request.description() == null ? null
+                : InputRules.requireSummary(request.description(), "description");
+        Set<String> categories = request.categories() == null ? null
+                : InputRules.normalizeCategories(request.categories());
+
         EquipmentItem item = loadItemOrThrow(id);
+        LendingDeskProfile owner = request.ownerId() == null ? null : loadOwnerOrThrow(request.ownerId());
 
-        if (request.assetName() != null) {
-            item.setAssetName(InputRules.requireCleanText(request.assetName(), "assetName"));
+        if (assetName != null) {
+            item.setAssetName(assetName);
         }
-        if (request.description() != null) {
-            item.setDescription(InputRules.requireCleanText(request.description(), "description"));
+        if (description != null) {
+            item.setDescription(description);
         }
-        if (request.categories() != null) {
-            item.setCategories(InputRules.normalizeCategories(request.categories()));
+        if (categories != null) {
+            item.setCategories(categories);
         }
-        if (request.ownerId() != null) {
-            item.setOwner(loadOwnerOrThrow(request.ownerId()));
+        if (owner != null) {
+            item.setOwner(owner);
         }
-
         return toResponse(itemRepository.save(item));
     }
 
     @Transactional(readOnly = true)
-    public List<EquipmentItemResponse> searchByTag(String tag) {
+    public EquipmentItemPageResponse searchByTag(String tag, int page, int size) {
         String searchTerm = InputRules.requireSearchTag(tag);
-        return itemRepository.findDistinctByTag(searchTerm).stream()
-                .map(this::toResponse)
-                .sorted(Comparator.comparing(EquipmentItemResponse::id))
-                .toList();
+        return toPageResponse(Paging.fetch(page, size,
+                pageable -> itemRepository.findDistinctByTag(searchTerm, pageable)));
     }
 
+    /**
+     * Listings for an existing owner. A well-formed owner ID that does not exist is a 404
+     * ({@link LendingDeskProfileNotFoundException}), never an empty 200 page.
+     */
     @Transactional(readOnly = true)
-    public List<EquipmentItemResponse> findByOwnerId(Long ownerId) {
+    public EquipmentItemPageResponse findByOwnerId(Long ownerId, int page, int size) {
+        InputRules.requirePositiveId(ownerId, "ownerId");
         if (!profileRepository.existsById(ownerId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Lending desk profile " + ownerId + " not found");
+            throw new LendingDeskProfileNotFoundException(ownerId);
         }
-        return itemRepository.findByOwner_Id(ownerId).stream()
-                .map(this::toResponse)
-                .sorted(Comparator.comparing(EquipmentItemResponse::id))
-                .toList();
+        return toPageResponse(Paging.fetch(page, size,
+                pageable -> itemRepository.findByOwner_Id(ownerId, pageable)));
     }
 
     private EquipmentItem loadItemOrThrow(Long id) {
+        InputRules.requirePositiveId(id, "id");
         return itemRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Equipment item " + id + " not found"));
+                .orElseThrow(() -> new EquipmentItemNotFoundException(id));
     }
 
     private LendingDeskProfile loadOwnerOrThrow(Long ownerId) {
+        InputRules.requirePositiveId(ownerId, "ownerId");
         return profileRepository.findById(ownerId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Lending desk profile " + ownerId + " not found"));
+                .orElseThrow(() -> new LendingDeskProfileNotFoundException(ownerId));
+    }
+
+    private static void requireBody(Object request) {
+        if (request == null) {
+            throw new InvalidRequestException("Request body is required");
+        }
+    }
+
+    private EquipmentItemPageResponse toPageResponse(Page<EquipmentItem> page) {
+        return new EquipmentItemPageResponse(
+                page.getContent().stream().map(this::toResponse).toList(),
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages(),
+                page.isFirst() || page.getTotalElements() == 0,
+                page.isLast() || page.getTotalElements() == 0
+        );
     }
 
     private EquipmentItemResponse toResponse(EquipmentItem item) {
